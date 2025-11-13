@@ -4,6 +4,13 @@
 
 This document defines the complete module hierarchy, public types, traits, and function signatures for NavCore's renderer implementation, based on the unified SENC rendering blueprint.
 
+> **Note**: Critical naming fixes applied:
+> - Renamed `style::priority::RenderPass` → `RenderStage` to avoid collision with `render::pass::RenderPass` trait
+> - Unified `Viewport` type (use `interaction::Viewport` everywhere)
+> - Fixed import paths for `ColorAlpha` and other types to use `crate::types`
+>
+> See `NAVCORE_RENDERER_FIXES.md` for complete list of improvements and implementation guidance.
+
 ---
 
 ## Table of Contents
@@ -705,7 +712,7 @@ pub mod palette;
 
 pub use lookup::{LookUpPresentation, StyleResolver};
 pub use material::{Material, MaterialType};
-pub use priority::{DisplayPriority, RenderOrder};
+pub use priority::{DisplayPriority, RenderOrder, RenderStage};
 pub use symbols::{SymbolAtlas, SymbolId};
 pub use palette::{ColorPalette, PaletteColor};
 ```
@@ -820,8 +827,8 @@ pub struct AttributeFilter {
 ### `style/material.rs`
 
 ```rust
-use crate::style::{ColorAlpha, SymbolId};
-use crate::types::Color;
+use crate::types::{Color, ColorAlpha};
+use crate::style::SymbolId;
 
 /// Material definition (how to render a feature)
 #[derive(Debug, Clone)]
@@ -912,17 +919,18 @@ pub enum DisplayPriority {
     Mariners = 9,
 }
 
-/// Render order (pass + priority)
+/// Render order (stage + priority)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct RenderOrder {
-    pub pass: RenderPass,
+    pub stage: RenderStage,
     pub priority: DisplayPriority,
 }
 
-/// Render pass (geometry type)
+/// Render stage (geometry type category)
+/// Note: Renamed from RenderPass to avoid collision with render::pass::RenderPass trait
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(u8)]
-pub enum RenderPass {
+pub enum RenderStage {
     Geometry = 1,
     Symbols = 2,
     Text = 3,
@@ -1973,6 +1981,9 @@ impl DrawBatch {
 ### `render/state.rs`
 
 ```rust
+use crate::interaction::Viewport;
+use crate::gpu::GpuHandle;
+
 /// Pipeline state (tracks current GPU state)
 pub struct PipelineState {
     /// Current viewport
@@ -1992,15 +2003,6 @@ pub struct PipelineState {
 
     /// Bound index buffer
     bound_ibo: Option<GpuHandle>,
-}
-
-/// Viewport dimensions
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Viewport {
-    pub x: u32,
-    pub y: u32,
-    pub width: u32,
-    pub height: u32,
 }
 
 impl PipelineState {
@@ -2717,14 +2719,14 @@ pub use error::{Error, Result};
 
 pub use senc::{SencParser, ParseOptions, ParsedChart};
 pub use feature::{S57Feature, FeatureClass, Geometry, GeometryType};
-pub use style::{StyleResolver, LookUpPresentation, Material};
+pub use style::{StyleResolver, LookUpPresentation, Material, DisplayPriority, RenderStage};
 pub use projection::{GeoProjection, SimpleMercator, LocalOrigin};
 pub use tessellation::{PolygonTessellator, LineTessellator, PointTessellator};
-pub use render::{RenderPipeline, FrameData};
+pub use render::{RenderPipeline, RenderPass, FrameData};  // RenderPass is the trait
 pub use cache::{ChartCache, TileCache};
 pub use interaction::{Camera, Viewport, CoordinateTransform};
 
-pub use types::{GeoCoord, ProjectedCoord, ScreenCoord, GeoBounds, TileId, Scale};
+pub use types::{GeoCoord, ProjectedCoord, ScreenCoord, GeoBounds, TileId, Scale, ZoomLevel};
 ```
 
 ---
